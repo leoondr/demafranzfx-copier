@@ -124,6 +124,17 @@
   .seg .thumb { position: absolute; z-index: 0; top: 3px; bottom: 3px; border-radius: 10px; background: var(--glass-strong);
     box-shadow: 0 3px 10px rgba(0,0,0,.18), 0 0 0 .5px var(--stroke) inset; transition: left .32s cubic-bezier(.3,1.3,.5,1), width .32s cubic-bezier(.3,1.3,.5,1); }
 
+  .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  @media (max-width: 560px) { .metrics { grid-template-columns: repeat(2, 1fr); } }
+  .metric { border-radius: var(--r-lg); padding: 13px 14px 12px; cursor: pointer; transition: transform .2s; }
+  .metric:active { transform: scale(.98); }
+  .metric .v { font-size: 21px; font-weight: 650; letter-spacing: -.02em; margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .metric .hint { color: var(--text-2); font-size: 12px; line-height: 1.35; margin-top: 6px; display: none; }
+  .metric.open .hint { display: block; }
+  .caveat { display: flex; gap: 8px; align-items: flex-start; color: var(--text-2); font-size: 13px; margin: 10px 4px 0; }
+  .caveat svg { flex: none; width: 16px; height: 16px; margin-top: 1px; color: var(--gold); }
+  .h2row { display: flex; align-items: baseline; justify-content: space-between; }
+  .h2row span { color: var(--text-3); font-size: 12px; margin-right: 4px; }
   h2 { font-size: 20px; font-weight: 700; letter-spacing: -.02em; margin: 24px 4px 10px; }
 
   /* Author cards */
@@ -203,6 +214,10 @@
       <div class="stat glass"><div class="label">Chiuse</div><div class="v" id="sClosed">—</div></div>
     </div>
 
+    <div class="h2row"><h2>Statistiche avanzate</h2><span>tocca per la spiegazione</span></div>
+    <div class="metrics" id="metrics"></div>
+    <div class="caveat" id="caveat" hidden><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 1 21h22L12 2zm1 15h-2v-2h2v2zm0-4h-2V9h2v4z"/></svg><span id="caveatText"></span></div>
+
     <div id="authorsBlock">
       <h2>Autori</h2>
       <div class="authors" id="authors"></div>
@@ -247,8 +262,58 @@ function summary(list) {
   const closed = list.filter(t => t.pct != null).sort((a, b) => (a.opened || 0) - (b.opened || 0));
   const total = closed.reduce((s, t) => s + t.pct, 0);
   const wins = closed.filter(t => t.pct > 0).length;
-  return { closed, total, n: closed.length, rate: closed.length ? wins / closed.length * 100 : null,
-           avg: closed.length ? total / closed.length : null, open: list.length - closed.length };
+  const n = closed.length, r = closed.map(t => t.pct);
+  const winsArr = r.filter(v => v > 0), lossArr = r.filter(v => v < 0);
+  const gw = winsArr.reduce((a, b) => a + b, 0), gl = -lossArr.reduce((a, b) => a + b, 0);
+  const mean = n ? total / n : null;
+  const sd = n > 1 ? Math.sqrt(r.reduce((a, v) => a + (v - mean) ** 2, 0) / (n - 1)) : null;
+  const dd = n > 1 ? Math.sqrt(r.reduce((a, v) => a + Math.min(0, v) ** 2, 0) / n) : null;
+  let acc = 0, peak = 0, maxDD = 0, cw = 0, cl = 0, mw = 0, ml = 0;
+  for (const v of r) {
+    acc += v; peak = Math.max(peak, acc); maxDD = Math.max(maxDD, peak - acc);
+    if (v > 0) { cw++; cl = 0; } else if (v < 0) { cl++; cw = 0; } else { cw = cl = 0; }
+    mw = Math.max(mw, cw); ml = Math.max(ml, cl);
+  }
+  const held = closed.filter(t => t.closed && t.opened && t.closed > t.opened).map(t => t.closed - t.opened);
+  return { closed, total, n, rate: n ? wins / n * 100 : null, avg: mean, open: list.length - n,
+    pf: gl > 0 ? gw / gl : (gw > 0 ? Infinity : null),
+    avgWin: winsArr.length ? gw / winsArr.length : null, avgLoss: lossArr.length ? -gl / lossArr.length : null,
+    payoff: winsArr.length && lossArr.length ? (gw / winsArr.length) / (gl / lossArr.length) : null,
+    sharpe: sd ? mean / sd : null, sortino: dd ? mean / dd : null, sqn: sd ? Math.sqrt(n) * mean / sd : null,
+    maxDD: n ? maxDD : null, recovery: maxDD > 0 ? total / maxDD : null,
+    best: n ? Math.max(...r) : null, worst: n ? Math.min(...r) : null, maxWin: mw, maxLoss: ml,
+    hold: held.length ? held.reduce((a, b) => a + b, 0) / held.length : null };
+}
+const ratio = v => v == null ? '—' : v === Infinity ? '∞' : v.toFixed(2).replace('.', ',');
+function dur(sec) {
+  if (sec == null) return '—';
+  const m = Math.round(sec / 60); if (m < 60) return m + ' min';
+  const h = Math.floor(m / 60); if (h < 48) return h + ' h ' + String(m % 60).padStart(2, '0');
+  return Math.round(h / 24) + ' giorni';
+}
+function metrics(s) {
+  const M = [
+    ['Profit factor', ratio(s.pf), s.pf == null ? 'flat' : s.pf >= 1 ? 'up' : 'down', 'Somma dei guadagni divisa per la somma delle perdite. Sopra 1 la strategia guadagna; sopra 1,5 è buona.'],
+    ['Expectancy', fmt(s.avg), tone(s.avg), 'Risultato medio atteso per operazione: % vincenti × vincita media + % perdenti × perdita media.'],
+    ['Sharpe', ratio(s.sharpe), tone(s.sharpe), 'Risultato medio diviso la sua variabilità, per operazione. Più è alto, più i risultati sono costanti.'],
+    ['Sortino', ratio(s.sortino), tone(s.sortino), 'Come lo Sharpe, ma conta solo la variabilità delle perdite: non penalizza i guadagni grandi.'],
+    ['Max drawdown', s.maxDD == null ? '—' : (s.maxDD ? '−' + s.maxDD.toFixed(2).replace('.', ',') + '%' : '0%'), s.maxDD ? 'down' : 'flat', 'La discesa più ampia dal massimo precedente della curva dei risultati.'],
+    ['Recovery factor', ratio(s.recovery), tone(s.recovery), 'Risultato totale diviso il max drawdown: quante volte il guadagno ripaga la discesa peggiore.'],
+    ['Vincita media', fmt(s.avgWin), 'up', 'Risultato medio delle operazioni chiuse in guadagno.'],
+    ['Perdita media', fmt(s.avgLoss), 'down', 'Risultato medio delle operazioni chiuse in perdita.'],
+    ['Payoff ratio', ratio(s.payoff), s.payoff == null ? 'flat' : s.payoff >= 1 ? 'up' : 'down', 'Vincita media divisa la perdita media. Con un payoff alto basta una % di vincenti più bassa.'],
+    ['Migliore', fmt(s.best), tone(s.best), 'L\u2019operazione chiusa con il risultato più alto.'],
+    ['Peggiore', fmt(s.worst), tone(s.worst), 'L\u2019operazione chiusa con il risultato più basso.'],
+    ['SQN', ratio(s.sqn), tone(s.sqn), 'System Quality Number di Van Tharp: √N × media / deviazione. Sopra 2 è buono, sopra 3 eccellente.'],
+    ['Serie vincente', s.n ? String(s.maxWin) : '—', 'flat', 'Il numero massimo di operazioni vincenti consecutive.'],
+    ['Serie perdente', s.n ? String(s.maxLoss) : '—', 'flat', 'Il numero massimo di operazioni perdenti consecutive.'],
+    ['Vinte / perse', s.n ? `${s.closed.filter(t => t.pct > 0).length} / ${s.closed.filter(t => t.pct < 0).length}` : '—', 'flat', 'Numero di operazioni chiuse in guadagno e in perdita.'],
+    ['Durata media', dur(s.hold), 'flat', 'Tempo medio tra l\u2019apertura e la chiusura di un\u2019operazione.'],
+  ];
+  $('metrics').innerHTML = M.map(([l, v, c, h]) => `<div class="metric glass"><div class="label">${l}</div><div class="v ${c}">${v}</div><div class="hint">${h}</div></div>`).join('');
+  document.querySelectorAll('.metric').forEach(el => el.onclick = () => el.classList.toggle('open'));
+  $('caveat').hidden = s.n >= 30;
+  $('caveatText').textContent = s.n ? `Campione di ${s.n} ${s.n === 1 ? 'operazione' : 'operazioni'}: le statistiche diventano affidabili da circa 30 in su.` : 'Nessuna operazione chiusa: le statistiche appariranno con le prime chiusure.';
 }
 
 function spark(closed) {
@@ -302,6 +367,7 @@ function render() {
   $('sWin').textContent = s.rate == null ? '—' : Math.round(s.rate) + '%';
   $('sAvg').textContent = fmt(s.avg); $('sAvg').className = 'v ' + tone(s.avg);
   $('sClosed').textContent = s.n;
+  metrics(s);
 
   $('authorsBlock').hidden = !!FILTER;
   $('authors').innerHTML = authors.map(a => {
@@ -309,7 +375,7 @@ function render() {
     return `<div class="author glass" data-name="${esc(a.name)}">
       <div class="avatar" style="background:linear-gradient(140deg,hsl(${h} 75% 58%),hsl(${(h + 40) % 360} 70% 42%))">${esc(initials(a.name))}</div>
       <div><div class="name">${esc(a.name)}</div>
-        <div class="info">${a.n} chiuse · ${a.rate == null ? '—' : Math.round(a.rate) + '% vincenti'}${a.open ? ' · ' + a.open + ' in corso' : ''}</div></div>
+        <div class="info">${a.n} chiuse · ${a.rate == null ? '—' : Math.round(a.rate) + '% vinc.'} · PF ${ratio(a.pf)}${a.open ? ' · ' + a.open + ' in corso' : ''}</div></div>
       <div class="res ${tone(a.n ? a.total : null)}">${a.n ? fmt(a.total) : '—'}<small>media ${fmt(a.avg)}</small></div></div>`;
   }).join('') || '<div class="empty glass" style="border-radius:22px">Nessun autore ancora.</div>';
   document.querySelectorAll('.author').forEach(el => el.onclick = () => { FILTER = el.dataset.name; render(); scrollTo({ top: 0, behavior: 'smooth' }); });

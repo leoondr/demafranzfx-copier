@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="DEMAFRANZFX">
+<meta name="theme-color" content="#0b0d14">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<title>DEMAFRANZFX Copier</title>
+<style>
+  :root {
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", "Inter", system-ui, sans-serif;
+    --bg: #0b0d14;
+    --text: rgba(255,255,255,.96);
+    --text-2: rgba(235,235,245,.62);
+    --text-3: rgba(235,235,245,.32);
+    --glass: rgba(255,255,255,.075);
+    --glass-strong: rgba(255,255,255,.12);
+    --stroke: rgba(255,255,255,.16);
+    --stroke-soft: rgba(255,255,255,.07);
+    --hairline: rgba(255,255,255,.09);
+    --shadow: 0 1px 0 rgba(255,255,255,.12) inset, 0 -1px 0 rgba(0,0,0,.25) inset, 0 20px 50px -18px rgba(0,0,0,.6);
+    --green: #30d158; --red: #ff453a; --gold: #ffd60a; --blue: #0a84ff;
+    --r-xl: 28px; --r-lg: 22px; --r-md: 16px;
+    --blur: blur(28px) saturate(180%);
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #eef0f6;
+      --text: rgba(0,0,0,.92); --text-2: rgba(60,60,67,.66); --text-3: rgba(60,60,67,.34);
+      --glass: rgba(255,255,255,.52); --glass-strong: rgba(255,255,255,.72);
+      --stroke: rgba(255,255,255,.85); --stroke-soft: rgba(0,0,0,.05); --hairline: rgba(60,60,67,.14);
+      --shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 20px 50px -22px rgba(30,40,80,.35);
+      --green: #28a745; --red: #e5342a; --gold: #c99400; --blue: #007aff;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html { background: var(--bg); }
+  body {
+    margin: 0; min-height: 100dvh; color: var(--text); font-family: var(--font);
+    font-size: 16px; line-height: 1.35; letter-spacing: -.01em;
+    -webkit-font-smoothing: antialiased; overflow-x: hidden;
+  }
+
+  /* Living background: soft colour fields the glass refracts */
+  .aurora { position: fixed; inset: -20vmax; z-index: -1; filter: blur(70px); opacity: .9; pointer-events: none; }
+  .aurora i { position: absolute; border-radius: 50%; mix-blend-mode: screen; animation: drift 26s ease-in-out infinite alternate; }
+  .aurora i:nth-child(1) { width: 60vmax; height: 60vmax; left: 5%;  top: 0;   background: radial-gradient(circle, #d4a017 0%, transparent 62%); }
+  .aurora i:nth-child(2) { width: 55vmax; height: 55vmax; right: 0;  top: 15%; background: radial-gradient(circle, #3a4bff 0%, transparent 62%); animation-duration: 32s; }
+  .aurora i:nth-child(3) { width: 50vmax; height: 50vmax; left: 25%; bottom: 0; background: radial-gradient(circle, #0fb39a 0%, transparent 62%); animation-duration: 38s; }
+  @media (prefers-color-scheme: light) { .aurora { opacity: .55; } .aurora i { mix-blend-mode: multiply; } }
+  @keyframes drift { from { transform: translate3d(-4%, -3%, 0) scale(1); } to { transform: translate3d(5%, 4%, 0) scale(1.12); } }
+  @media (prefers-reduced-motion: reduce) { .aurora i { animation: none; } }
+
+  .glass {
+    background: var(--glass); border: 1px solid var(--stroke-soft);
+    -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+    box-shadow: var(--shadow); position: relative;
+  }
+  /* Specular rim, like iOS glass catching light from above */
+  .glass::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+    background: linear-gradient(160deg, var(--stroke), transparent 38%, transparent 70%, rgba(255,255,255,.08));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude;
+  }
+
+  main { max-width: 760px; margin: 0 auto;
+    padding: calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 40px); }
+
+  /* ---------- Lock screen ---------- */
+  .lock { min-height: 88dvh; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; justify-items: center; }
+  .lock-card { width: 100%; max-width: 380px; border-radius: var(--r-xl); padding: 34px 26px 26px; text-align: center; }
+  .app-icon { width: 76px; height: 76px; border-radius: 19px; margin: 0 auto 16px; display: block;
+    box-shadow: 0 10px 30px -8px rgba(212,160,23,.55), 0 0 0 .5px rgba(255,255,255,.2) inset; }
+  .lock h1 { font-size: 24px; font-weight: 700; letter-spacing: -.02em; margin: 0 0 6px; }
+  .lock p { color: var(--text-2); font-size: 15px; margin: 0 0 22px; }
+  .field { display: flex; align-items: center; gap: 10px; border-radius: 14px; padding: 0 6px 0 16px;
+    background: var(--glass-strong); border: 1px solid var(--stroke-soft); transition: box-shadow .2s, border-color .2s; }
+  .field:focus-within { border-color: color-mix(in srgb, var(--blue) 60%, transparent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--blue) 22%, transparent); }
+  .field input { flex: 1; min-width: 0; height: 50px; border: 0; outline: 0; background: transparent; color: var(--text);
+    font: 500 17px var(--font); letter-spacing: .02em; }
+  .field input::placeholder { color: var(--text-3); letter-spacing: -.01em; }
+  .go { width: 38px; height: 38px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center;
+    background: var(--blue); color: #fff; transition: transform .15s, opacity .2s; }
+  .go:active { transform: scale(.92); }
+  .go svg { width: 18px; height: 18px; }
+  .go.busy svg { animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .err { color: var(--red); font-size: 14px; min-height: 20px; margin-top: 12px; }
+  .shake { animation: shake .42s cubic-bezier(.36,.07,.19,.97); }
+  @keyframes shake { 20%,60% { transform: translateX(-8px); } 40%,80% { transform: translateX(8px); } }
+
+  /* ---------- App ---------- */
+  .top { display: flex; align-items: center; gap: 12px; margin: 6px 4px 18px; }
+  .top img { width: 40px; height: 40px; border-radius: 10px; }
+  .top h1 { font-size: 30px; font-weight: 700; letter-spacing: -.025em; margin: 0; line-height: 1.05; }
+  .top .sub { color: var(--text-2); font-size: 13px; margin-top: 3px; display: flex; align-items: center; gap: 6px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 25%, transparent); }
+
+  .hero { border-radius: var(--r-xl); padding: 20px 20px 16px; margin-bottom: 14px; }
+  .label { color: var(--text-2); font-size: 13px; font-weight: 500; }
+  .hero .value { font-size: 46px; font-weight: 700; letter-spacing: -.035em; line-height: 1.05; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+  .hero .meta { color: var(--text-2); font-size: 14px; }
+  .spark { width: 100%; height: 74px; margin-top: 12px; display: block; overflow: visible; }
+
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 22px; }
+  .stat { border-radius: var(--r-lg); padding: 14px 14px 13px; }
+  .stat .v { font-size: 22px; font-weight: 650; letter-spacing: -.02em; margin-top: 3px; font-variant-numeric: tabular-nums; }
+
+  /* Segmented control */
+  .seg-wrap { overflow-x: auto; scrollbar-width: none; margin: 0 -16px 14px; padding: 2px 16px; }
+  .seg-wrap::-webkit-scrollbar { display: none; }
+  .seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 13px; position: relative; }
+  .seg button { position: relative; z-index: 1; border: 0; background: transparent; color: var(--text);
+    font: 590 14px var(--font); letter-spacing: -.01em; padding: 8px 15px; border-radius: 10px; cursor: pointer; white-space: nowrap; transition: color .2s; }
+  .seg .thumb { position: absolute; z-index: 0; top: 3px; bottom: 3px; border-radius: 10px; background: var(--glass-strong);
+    box-shadow: 0 3px 10px rgba(0,0,0,.18), 0 0 0 .5px var(--stroke) inset; transition: left .32s cubic-bezier(.3,1.3,.5,1), width .32s cubic-bezier(.3,1.3,.5,1); }
+
+  h2 { font-size: 20px; font-weight: 700; letter-spacing: -.02em; margin: 24px 4px 10px; }
+
+  /* Author cards */
+  .authors { display: grid; gap: 10px; }
+  .author { border-radius: var(--r-lg); padding: 14px 16px; display: grid; grid-template-columns: 42px 1fr auto; gap: 12px; align-items: center; cursor: pointer; transition: transform .2s; }
+  .author:active { transform: scale(.985); }
+  .avatar { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-weight: 650; font-size: 16px; color: #fff;
+    box-shadow: 0 0 0 .5px rgba(255,255,255,.3) inset; }
+  .author .name { font-weight: 600; font-size: 16px; }
+  .author .info { color: var(--text-2); font-size: 13px; margin-top: 2px; }
+  .author .res { text-align: right; font-weight: 650; font-size: 17px; font-variant-numeric: tabular-nums; }
+  .author .res small { display: block; color: var(--text-2); font-weight: 500; font-size: 12px; margin-top: 1px; }
+
+  /* Grouped list of trades */
+  .list { border-radius: var(--r-lg); overflow: hidden; }
+  .trade { display: grid; grid-template-columns: 36px 1fr auto; gap: 12px; align-items: center; padding: 12px 16px; position: relative; }
+  .trade + .trade::before { content: ""; position: absolute; top: 0; right: 0; left: 64px; height: .5px; background: var(--hairline); }
+  .side { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; }
+  .side svg { width: 18px; height: 18px; }
+  .side.buy { background: color-mix(in srgb, var(--green) 18%, transparent); color: var(--green); }
+  .side.sell { background: color-mix(in srgb, var(--red) 18%, transparent); color: var(--red); }
+  .trade .t1 { font-weight: 600; font-size: 15px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .trade .t2 { color: var(--text-2); font-size: 13px; margin-top: 2px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pill { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 99px; background: var(--glass-strong); color: var(--text-2); letter-spacing: .01em; }
+  .pill.live { color: var(--blue); background: color-mix(in srgb, var(--blue) 15%, transparent); }
+  .trade .r { text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; font-size: 16px; }
+  .trade .r small { display: block; color: var(--text-2); font-weight: 500; font-size: 12px; margin-top: 3px; white-space: nowrap; }
+  .empty { padding: 26px 16px; text-align: center; color: var(--text-2); }
+
+  .up { color: var(--green); } .down { color: var(--red); } .flat { color: var(--text-2); }
+  .foot { color: var(--text-3); font-size: 12px; text-align: center; margin: 22px 8px 0; line-height: 1.5; }
+
+  .fade { animation: fadeUp .5s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(10px) scale(.99); } to { opacity: 1; transform: none; } }
+  @media (max-width: 420px) { .hero .value { font-size: 40px; } .stat .v { font-size: 19px; } }
+</style>
+</head>
+<body>
+<div class="aurora"><i></i><i></i><i></i></div>
+<main>
+  <section id="lock" class="lock">
+    <form id="form" class="lock-card glass fade">
+      <img class="app-icon" src="icon.png" alt="">
+      <h1>DEMAFRANZFX Copier</h1>
+      <p>Statistiche dei segnali copiati</p>
+      <div class="field">
+        <input id="pw" type="password" autocomplete="current-password" placeholder="Password" required>
+        <button class="go" id="go" type="submit" aria-label="Apri">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+      </div>
+      <div id="err" class="err"></div>
+    </form>
+  </section>
+
+  <section id="app" hidden>
+    <header class="top fade">
+      <img src="icon.png" alt="">
+      <div>
+        <h1>Copier</h1>
+        <div class="sub"><span class="dot"></span><span id="updated"></span></div>
+      </div>
+    </header>
+
+    <div class="seg-wrap fade"><div class="seg glass" id="seg"><span class="thumb" id="thumb"></span></div></div>
+
+    <article class="hero glass fade">
+      <div class="label" id="heroLabel">Risultato complessivo</div>
+      <div class="value" id="heroValue">—</div>
+      <div class="meta" id="heroMeta"></div>
+      <svg class="spark" id="spark" preserveAspectRatio="none"></svg>
+    </article>
+
+    <div class="stats fade">
+      <div class="stat glass"><div class="label">Vincenti</div><div class="v" id="sWin">—</div></div>
+      <div class="stat glass"><div class="label">Media</div><div class="v" id="sAvg">—</div></div>
+      <div class="stat glass"><div class="label">Chiuse</div><div class="v" id="sClosed">—</div></div>
+    </div>
+
+    <div id="authorsBlock">
+      <h2>Autori</h2>
+      <div class="authors" id="authors"></div>
+    </div>
+
+    <h2>Operazioni</h2>
+    <div class="list glass" id="trades"></div>
+
+    <p class="foot">Risultato = movimento del prezzo dall'ingresso all'uscita, in percentuale e nella direzione dell'operazione.<br>Non dipende dalla dimensione della posizione e non mostra importi in valuta.</p>
+  </section>
+</main>
+<script>
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+let DATA = null, FILTER = null;
+const $ = id => document.getElementById(id);
+
+async function decrypt(doc, password) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(doc.salt), iterations: doc.iter, hash: 'SHA-256' },
+    base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(doc.iv) }, key, b64(doc.data));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+
+const fmt = v => v == null ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(2).replace('.', ',') + '%';
+const tone = v => v == null ? 'flat' : v > 0 ? 'up' : v < 0 ? 'down' : 'flat';
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const num = v => v == null ? '' : String(v).replace('.', ',');
+function when(t) {
+  if (!t) return '';
+  const d = new Date(t * 1000), now = new Date();
+  const time = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+  const day = new Date(now); day.setHours(0, 0, 0, 0);
+  if (d >= day) return 'Oggi ' + time;
+  if (d >= day - 864e5) return 'Ieri ' + time;
+  return d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }) + ' ' + time;
+}
+function hue(name) { let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360; return h; }
+const initials = n => n.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+
+function summary(list) {
+  const closed = list.filter(t => t.pct != null).sort((a, b) => (a.opened || 0) - (b.opened || 0));
+  const total = closed.reduce((s, t) => s + t.pct, 0);
+  const wins = closed.filter(t => t.pct > 0).length;
+  return { closed, total, n: closed.length, rate: closed.length ? wins / closed.length * 100 : null,
+           avg: closed.length ? total / closed.length : null, open: list.length - closed.length };
+}
+
+function spark(closed) {
+  const svg = $('spark'); const W = svg.clientWidth || 600, H = 74;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  if (closed.length < 1) { svg.innerHTML = ''; return; }
+  const pts = [0]; let acc = 0; for (const t of closed) pts.push(acc += t.pct);
+  const min = Math.min(0, ...pts), max = Math.max(0, ...pts), span = (max - min) || 1;
+  const x = i => i / (pts.length - 1) * W, y = v => H - 6 - (v - min) / span * (H - 12);
+  const d = pts.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join(' ');
+  const col = acc >= 0 ? 'var(--green)' : 'var(--red)';
+  svg.innerHTML = `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="${col}" stop-opacity=".32"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
+    <line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 4"/>
+    <path d="${d} L${W} ${H} L0 ${H} Z" fill="url(#g)"/>
+    <path d="${d}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${x(pts.length - 1)}" cy="${y(acc)}" r="3.6" fill="${col}"/>`;
+}
+
+function moveThumb() {
+  const on = document.querySelector('.seg button.on'), th = $('thumb');
+  if (on) { th.style.left = on.offsetLeft + 'px'; th.style.width = on.offsetWidth + 'px'; }
+}
+
+function render() {
+  const all = DATA.trades.slice().sort((a, b) => (b.opened || 0) - (a.opened || 0));
+  $('updated').textContent = 'Aggiornato ' + when(DATA.updated).toLowerCase();
+  const by = {}; for (const t of all) (by[t.author] ||= []).push(t);
+  const authors = Object.entries(by).map(([name, list]) => ({ name, ...summary(list) })).sort((a, b) => b.total - a.total);
+
+  // Segmented control
+  const seg = $('seg');
+  seg.querySelectorAll('button').forEach(b => b.remove());
+  ['Tutti', ...authors.map(a => a.name)].forEach((label, i) => {
+    const b = document.createElement('button');
+    b.textContent = i ? label.split(' ')[0] : label;
+    b.title = label;
+    if ((i === 0 && !FILTER) || label === FILTER) b.className = 'on';
+    b.onclick = () => { FILTER = i ? label : null; render(); };
+    seg.appendChild(b);
+  });
+  requestAnimationFrame(moveThumb);
+
+  const shown = FILTER ? all.filter(t => t.author === FILTER) : all;
+  const s = summary(shown);
+  $('heroLabel').textContent = FILTER ? FILTER : 'Risultato complessivo';
+  $('heroValue').textContent = s.n ? fmt(s.total) : '—';
+  $('heroValue').className = 'value ' + tone(s.n ? s.total : null);
+  $('heroMeta').textContent = s.n ? `${s.n} ${s.n === 1 ? 'operazione chiusa' : 'operazioni chiuse'}${s.open ? ' · ' + s.open + ' in corso' : ''}` : (s.open ? s.open + ' in corso, nessuna ancora chiusa' : 'Nessuna operazione');
+  spark(s.closed);
+  $('sWin').textContent = s.rate == null ? '—' : Math.round(s.rate) + '%';
+  $('sAvg').textContent = fmt(s.avg); $('sAvg').className = 'v ' + tone(s.avg);
+  $('sClosed').textContent = s.n;
+
+  $('authorsBlock').hidden = !!FILTER;
+  $('authors').innerHTML = authors.map(a => {
+    const h = hue(a.name);
+    return `<div class="author glass" data-name="${esc(a.name)}">
+      <div class="avatar" style="background:linear-gradient(140deg,hsl(${h} 75% 58%),hsl(${(h + 40) % 360} 70% 42%))">${esc(initials(a.name))}</div>
+      <div><div class="name">${esc(a.name)}</div>
+        <div class="info">${a.n} chiuse · ${a.rate == null ? '—' : Math.round(a.rate) + '% vincenti'}${a.open ? ' · ' + a.open + ' in corso' : ''}</div></div>
+      <div class="res ${tone(a.n ? a.total : null)}">${a.n ? fmt(a.total) : '—'}<small>media ${fmt(a.avg)}</small></div></div>`;
+  }).join('') || '<div class="empty glass" style="border-radius:22px">Nessun autore ancora.</div>';
+  document.querySelectorAll('.author').forEach(el => el.onclick = () => { FILTER = el.dataset.name; render(); scrollTo({ top: 0, behavior: 'smooth' }); });
+
+  const arrow = up => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${up ? '<path d="M7 17 17 7M9 7h8v8"/>' : '<path d="M7 7l10 10M17 9v8H9"/>'}</svg>`;
+  $('trades').innerHTML = shown.map(t => {
+    const buy = t.side === 'BUY', live = t.pct == null;
+    const levels = t.exit != null ? `${num(t.entry)} → ${num(t.exit)}` : (t.entry != null ? (t.kind === 'LIMIT' && t.state === 'in attesa' ? 'limit a ' : 'ingresso ') + num(t.entry) : '');
+    return `<div class="trade">
+      <div class="side ${buy ? 'buy' : 'sell'}">${arrow(buy)}</div>
+      <div style="min-width:0"><div class="t1">${esc(t.symbol)} <span style="color:var(--text-2);font-weight:500">${buy ? 'Buy' : 'Sell'}</span></div>
+        <div class="t2">${FILTER ? '' : esc(t.author.split(' ')[0]) + ' · '}${when(t.opened)}</div></div>
+      <div class="r ${tone(t.pct)}">${live ? `<span class="pill live">${esc(t.state)}</span>` : fmt(t.pct)}<small>${levels}</small></div></div>`;
+  }).join('') || '<div class="empty">Nessuna operazione.</div>';
+}
+
+addEventListener('resize', () => { moveThumb(); if (DATA) render(); });
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  const err = $('err'), go = $('go'), card = $('form');
+  err.textContent = ''; go.classList.add('busy');
+  try {
+    const res = await fetch('data.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) throw new Error('nodata');
+    DATA = await decrypt(await res.json(), $('pw').value);
+    try { sessionStorage.setItem('pw', $('pw').value); } catch (_) {}
+  } catch (x) {
+    go.classList.remove('busy');
+    err.textContent = x.message === 'nodata' ? 'Dati non ancora pubblicati.' : 'Password errata.';
+    card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+    return;
+  }
+  $('lock').hidden = true; $('app').hidden = false; render();
+};
+// Stay unlocked within the same browser session.
+try { const saved = sessionStorage.getItem('pw'); if (saved) { $('pw').value = saved; $('form').requestSubmit(); } } catch (_) {}
+</script>
+</body>
+</html>

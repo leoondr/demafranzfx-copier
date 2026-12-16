@@ -109,6 +109,13 @@
   .label { color: var(--text-2); font-size: 13px; font-weight: 500; }
   .hero .value { font-size: 46px; font-weight: 700; letter-spacing: -.035em; line-height: 1.05; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
   .hero .meta { color: var(--text-2); font-size: 14px; }
+  .example { margin-top: 14px; padding: 12px 14px; border-radius: var(--r-md); background: var(--glass-strong); border: 1px solid var(--stroke-soft); }
+  .ex-label { color: var(--text-2); font-size: 12px; font-weight: 500; }
+  .ex-row { display: flex; align-items: baseline; gap: 10px; margin-top: 3px; }
+  .ex-value { font-size: 24px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .ex-pct { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .ex-note { color: var(--text-3); font-size: 12px; margin-top: 4px; }
+  .trade .t3 { color: var(--text-3); font-size: 12px; margin-top: 1px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .spark { width: 100%; height: 74px; margin-top: 12px; display: block; overflow: visible; }
 
   .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 22px; }
@@ -150,7 +157,7 @@
 
   /* Grouped list of trades */
   .list { border-radius: var(--r-lg); overflow: hidden; }
-  .trade { display: grid; grid-template-columns: 36px 1fr auto; gap: 12px; align-items: center; padding: 12px 16px; position: relative; }
+  .trade { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 16px; position: relative; }
   .trade + .trade::before { content: ""; position: absolute; top: 0; right: 0; left: 64px; height: .5px; background: var(--hairline); }
   .side { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; }
   .side svg { width: 18px; height: 18px; }
@@ -205,6 +212,11 @@
       <div class="label" id="heroLabel">Risultato complessivo</div>
       <div class="value" id="heroValue">—</div>
       <div class="meta" id="heroMeta"></div>
+      <div class="example" id="example" hidden>
+        <div class="ex-label">Esempio pratico · conto da 10.000 €, rischio 1% per operazione</div>
+        <div class="ex-row"><span class="ex-value" id="exValue"></span><span class="ex-pct" id="exPct"></span></div>
+        <div class="ex-note" id="exNote"></div>
+      </div>
       <svg class="spark" id="spark" preserveAspectRatio="none"></svg>
     </article>
 
@@ -226,7 +238,7 @@
     <h2>Operazioni</h2>
     <div class="list glass" id="trades"></div>
 
-    <p class="foot">Risultato = movimento del prezzo dall'ingresso all'uscita, in percentuale e nella direzione dell'operazione.<br>Non dipende dalla dimensione della posizione e non mostra importi in valuta.</p>
+    <p class="foot">Risultato in pips dall'ingresso all'uscita, nella direzione dell'operazione: 1 pip = 0,10 sull'oro, 0,01 sull'argento, 1 punto sugli indici, 0,0001 sul forex.<br>L'esempio in euro è ipotetico: un conto da 10.000 € che rischia l'1% (100 €) su ogni operazione, misurato rispetto al primo stop loss indicato dall'autore. Non è il saldo di nessun conto reale.</p>
   </section>
 </main>
 <script>
@@ -242,7 +254,12 @@ async function decrypt(doc, password) {
   return JSON.parse(new TextDecoder().decode(plain));
 }
 
-const fmt = v => v == null ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(2).replace('.', ',') + '%';
+const ACCOUNT = 10000, RISK = 0.01;  // Practical example: 10.000 € account, 1% risked per trade.
+const sign = v => v > 0 ? '+' : v < 0 ? '−' : '';
+const fmt = v => v == null ? '—' : sign(v) + Math.round(Math.abs(v)).toLocaleString('it-IT') + ' pips';
+const eur = v => v == null ? '—' : sign(v) + Math.round(Math.abs(v)).toLocaleString('it-IT') + ' €';
+const rr = v => v == null ? '—' : sign(v) + Math.abs(v).toFixed(2).replace('.', ',') + 'R';
+const pctAcc = v => v == null ? '—' : sign(v) + Math.abs(v).toFixed(1).replace('.', ',') + '%';
 const tone = v => v == null ? 'flat' : v > 0 ? 'up' : v < 0 ? 'down' : 'flat';
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const num = v => v == null ? '' : String(v).replace('.', ',');
@@ -259,10 +276,12 @@ function hue(name) { let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt
 const initials = n => n.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
 
 function summary(list) {
-  const closed = list.filter(t => t.pct != null).sort((a, b) => (a.opened || 0) - (b.opened || 0));
-  const total = closed.reduce((s, t) => s + t.pct, 0);
-  const wins = closed.filter(t => t.pct > 0).length;
-  const n = closed.length, r = closed.map(t => t.pct);
+  const closed = list.filter(t => t.pips != null).sort((a, b) => (a.opened || 0) - (b.opened || 0));
+  const total = closed.reduce((s, t) => s + t.pips, 0);
+  const wins = closed.filter(t => t.pips > 0).length;
+  const n = closed.length, r = closed.map(t => t.pips);
+  const withR = closed.filter(t => t.risk_pips), Rs = withR.map(t => t.pips / t.risk_pips);
+  const totalR = Rs.reduce((a, b) => a + b, 0);
   const winsArr = r.filter(v => v > 0), lossArr = r.filter(v => v < 0);
   const gw = winsArr.reduce((a, b) => a + b, 0), gl = -lossArr.reduce((a, b) => a + b, 0);
   const mean = n ? total / n : null;
@@ -282,7 +301,10 @@ function summary(list) {
     sharpe: sd ? mean / sd : null, sortino: dd ? mean / dd : null, sqn: sd ? Math.sqrt(n) * mean / sd : null,
     maxDD: n ? maxDD : null, recovery: maxDD > 0 ? total / maxDD : null,
     best: n ? Math.max(...r) : null, worst: n ? Math.min(...r) : null, maxWin: mw, maxLoss: ml,
-    hold: held.length ? held.reduce((a, b) => a + b, 0) / held.length : null };
+    hold: held.length ? held.reduce((a, b) => a + b, 0) / held.length : null,
+    nR: withR.length, totalR, avgR: withR.length ? totalR / withR.length : null,
+    money: withR.length ? totalR * ACCOUNT * RISK : null, accPct: withR.length ? totalR * RISK * 100 : null,
+    avgRisk: withR.length ? withR.reduce((a, t) => a + t.risk_pips, 0) / withR.length : null };
 }
 const ratio = v => v == null ? '—' : v === Infinity ? '∞' : v.toFixed(2).replace('.', ',');
 function dur(sec) {
@@ -294,10 +316,10 @@ function dur(sec) {
 function metrics(s) {
   const M = [
     ['Profit factor', ratio(s.pf), s.pf == null ? 'flat' : s.pf >= 1 ? 'up' : 'down', 'Somma dei guadagni divisa per la somma delle perdite. Sopra 1 la strategia guadagna; sopra 1,5 è buona.'],
-    ['Expectancy', fmt(s.avg), tone(s.avg), 'Risultato medio atteso per operazione: % vincenti × vincita media + % perdenti × perdita media.'],
+    ['Expectancy', fmt(s.avg), tone(s.avg), 'Pips medi attesi per operazione: % vincenti × vincita media + % perdenti × perdita media.'],
     ['Sharpe', ratio(s.sharpe), tone(s.sharpe), 'Risultato medio diviso la sua variabilità, per operazione. Più è alto, più i risultati sono costanti.'],
     ['Sortino', ratio(s.sortino), tone(s.sortino), 'Come lo Sharpe, ma conta solo la variabilità delle perdite: non penalizza i guadagni grandi.'],
-    ['Max drawdown', s.maxDD == null ? '—' : (s.maxDD ? '−' + s.maxDD.toFixed(2).replace('.', ',') + '%' : '0%'), s.maxDD ? 'down' : 'flat', 'La discesa più ampia dal massimo precedente della curva dei risultati.'],
+    ['Max drawdown', s.maxDD == null ? '—' : (s.maxDD ? fmt(-s.maxDD) : '0 pips'), s.maxDD ? 'down' : 'flat', 'La discesa più ampia, in pips, dal massimo precedente della curva dei risultati.'],
     ['Recovery factor', ratio(s.recovery), tone(s.recovery), 'Risultato totale diviso il max drawdown: quante volte il guadagno ripaga la discesa peggiore.'],
     ['Vincita media', fmt(s.avgWin), 'up', 'Risultato medio delle operazioni chiuse in guadagno.'],
     ['Perdita media', fmt(s.avgLoss), 'down', 'Risultato medio delle operazioni chiuse in perdita.'],
@@ -307,7 +329,9 @@ function metrics(s) {
     ['SQN', ratio(s.sqn), tone(s.sqn), 'System Quality Number di Van Tharp: √N × media / deviazione. Sopra 2 è buono, sopra 3 eccellente.'],
     ['Serie vincente', s.n ? String(s.maxWin) : '—', 'flat', 'Il numero massimo di operazioni vincenti consecutive.'],
     ['Serie perdente', s.n ? String(s.maxLoss) : '—', 'flat', 'Il numero massimo di operazioni perdenti consecutive.'],
-    ['Vinte / perse', s.n ? `${s.closed.filter(t => t.pct > 0).length} / ${s.closed.filter(t => t.pct < 0).length}` : '—', 'flat', 'Numero di operazioni chiuse in guadagno e in perdita.'],
+    ['R medio', rr(s.avgR), tone(s.avgR), 'Risultato medio in multipli del rischio: +1R vuol dire guadagnare quanto si rischiava con lo stop loss. Conta solo le operazioni con stop loss noto.'],
+    ['Rischio medio', s.avgRisk == null ? '—' : Math.round(s.avgRisk) + ' pips', 'flat', 'Distanza media tra ingresso e primo stop loss indicato dall\u2019autore.'],
+    ['Vinte / perse', s.n ? `${s.closed.filter(t => t.pips > 0).length} / ${s.closed.filter(t => t.pips < 0).length}` : '—', 'flat', 'Numero di operazioni chiuse in guadagno e in perdita.'],
     ['Durata media', dur(s.hold), 'flat', 'Tempo medio tra l\u2019apertura e la chiusura di un\u2019operazione.'],
   ];
   $('metrics').innerHTML = M.map(([l, v, c, h]) => `<div class="metric glass"><div class="label">${l}</div><div class="v ${c}">${v}</div><div class="hint">${h}</div></div>`).join('');
@@ -320,7 +344,7 @@ function spark(closed) {
   const svg = $('spark'); const W = svg.clientWidth || 600, H = 74;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   if (closed.length < 1) { svg.innerHTML = ''; return; }
-  const pts = [0]; let acc = 0; for (const t of closed) pts.push(acc += t.pct);
+  const pts = [0]; let acc = 0; for (const t of closed) pts.push(acc += t.pips);
   const min = Math.min(0, ...pts), max = Math.max(0, ...pts), span = (max - min) || 1;
   const x = i => i / (pts.length - 1) * W, y = v => H - 6 - (v - min) / span * (H - 12);
   const d = pts.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join(' ');
@@ -364,6 +388,12 @@ function render() {
   $('heroValue').className = 'value ' + tone(s.n ? s.total : null);
   $('heroMeta').textContent = s.n ? `${s.n} ${s.n === 1 ? 'operazione chiusa' : 'operazioni chiuse'}${s.open ? ' · ' + s.open + ' in corso' : ''}` : (s.open ? s.open + ' in corso, nessuna ancora chiusa' : 'Nessuna operazione');
   spark(s.closed);
+  $('example').hidden = !s.nR;
+  if (s.nR) {
+    $('exValue').textContent = eur(s.money); $('exValue').className = 'ex-value ' + tone(s.money);
+    $('exPct').textContent = pctAcc(s.accPct) + ' del conto'; $('exPct').className = 'ex-pct ' + tone(s.money);
+    $('exNote').textContent = `${rr(s.totalR)} su ${s.nR} ${s.nR === 1 ? 'operazione' : 'operazioni'} con stop loss noto · ogni operazione rischia 100 €`;
+  }
   $('sWin').textContent = s.rate == null ? '—' : Math.round(s.rate) + '%';
   $('sAvg').textContent = fmt(s.avg); $('sAvg').className = 'v ' + tone(s.avg);
   $('sClosed').textContent = s.n;
@@ -376,19 +406,21 @@ function render() {
       <div class="avatar" style="background:linear-gradient(140deg,hsl(${h} 75% 58%),hsl(${(h + 40) % 360} 70% 42%))">${esc(initials(a.name))}</div>
       <div><div class="name">${esc(a.name)}</div>
         <div class="info">${a.n} chiuse · ${a.rate == null ? '—' : Math.round(a.rate) + '% vinc.'} · PF ${ratio(a.pf)}${a.open ? ' · ' + a.open + ' in corso' : ''}</div></div>
-      <div class="res ${tone(a.n ? a.total : null)}">${a.n ? fmt(a.total) : '—'}<small>media ${fmt(a.avg)}</small></div></div>`;
+      <div class="res ${tone(a.n ? a.total : null)}">${a.n ? fmt(a.total) : '—'}<small>${a.nR ? '≈ ' + eur(a.money) + ' su 10k' : 'media ' + fmt(a.avg)}</small></div></div>`;
   }).join('') || '<div class="empty glass" style="border-radius:22px">Nessun autore ancora.</div>';
   document.querySelectorAll('.author').forEach(el => el.onclick = () => { FILTER = el.dataset.name; render(); scrollTo({ top: 0, behavior: 'smooth' }); });
 
   const arrow = up => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${up ? '<path d="M7 17 17 7M9 7h8v8"/>' : '<path d="M7 7l10 10M17 9v8H9"/>'}</svg>`;
   $('trades').innerHTML = shown.map(t => {
-    const buy = t.side === 'BUY', live = t.pct == null;
+    const buy = t.side === 'BUY', live = t.pips == null;
+    const R = !live && t.risk_pips ? t.pips / t.risk_pips : null;
     const levels = t.exit != null ? `${num(t.entry)} → ${num(t.exit)}` : (t.entry != null ? (t.kind === 'LIMIT' && t.state === 'in attesa' ? 'limit a ' : 'ingresso ') + num(t.entry) : '');
     return `<div class="trade">
       <div class="side ${buy ? 'buy' : 'sell'}">${arrow(buy)}</div>
       <div style="min-width:0"><div class="t1">${esc(t.symbol)} <span style="color:var(--text-2);font-weight:500">${buy ? 'Buy' : 'Sell'}</span></div>
-        <div class="t2">${FILTER ? '' : esc(t.author.split(' ')[0]) + ' · '}${when(t.opened)}</div></div>
-      <div class="r ${tone(t.pct)}">${live ? `<span class="pill live">${esc(t.state)}</span>` : fmt(t.pct)}<small>${levels}</small></div></div>`;
+        <div class="t2">${FILTER ? '' : esc(t.author.split(' ')[0]) + ' · '}${when(t.opened)}</div>
+        ${levels ? `<div class="t3">${levels}${R != null ? ' · ' + rr(R) : t.risk_pips ? ' · SL ' + Math.round(t.risk_pips) + ' pips' : ''}</div>` : ''}</div>
+      <div class="r ${tone(t.pips)}">${live ? `<span class="pill live">${esc(t.state)}</span>` : fmt(t.pips)}<small>${R == null ? '' : '≈ ' + eur(R * ACCOUNT * RISK)}</small></div></div>`;
   }).join('') || '<div class="empty">Nessuna operazione.</div>';
 }
 
